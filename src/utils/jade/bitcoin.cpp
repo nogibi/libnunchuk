@@ -28,18 +28,11 @@ namespace {
 constexpr size_t MAX_SIGNERS = 15;
 constexpr size_t MAX_PATH_ELEMENTS = 16;
 
-std::string ValidateRegistrationName(const std::string& name) {
-  if (name.empty() || name.size() > 15) {
-    throw std::invalid_argument(
-        "Jade wallet registration name must contain 1-15 characters");
-  }
-  if (!std::all_of(name.begin(), name.end(), [](unsigned char value) {
-        return value >= 33 && value <= 126;
-      })) {
-    throw std::invalid_argument(
-        "Jade wallet registration name must contain printable non-space ASCII");
-  }
-  return name;
+bool IsValidRegistrationName(const std::string& name) {
+  return !name.empty() && name.size() <= 15 &&
+         std::all_of(name.begin(), name.end(), [](unsigned char value) {
+           return value >= 33 && value <= 126;
+         });
 }
 
 std::string MultisigVariant(AddressType address_type) {
@@ -198,7 +191,14 @@ JadeWalletConfig BuildWalletConfig(const Wallet& wallet,
     result.kind = JadeWalletKind::SINGLE_SIG;
     return result;
   }
-  result.name = ValidateRegistrationName(wallet.get_name());
+  result.name = wallet.get_name();
+  if (!IsValidRegistrationName(result.name)) {
+    result.name = "Nunchuk" + wallet.get_id();
+    if (!IsValidRegistrationName(result.name)) {
+      throw std::invalid_argument(
+          "Invalid Jade wallet registration name derived from wallet ID");
+    }
+  }
 
   if (wallet.get_wallet_type() == WalletType::MULTI_SIG) {
     if (wallet.get_signers().size() > MAX_SIGNERS || wallet.get_m() <= 0 ||
